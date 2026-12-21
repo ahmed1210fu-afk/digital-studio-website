@@ -46,3 +46,7 @@ The `data/` folder is intentionally not included in this source archive because 
 
 ## Public deployment
 See `DEPLOY_GUIDE_AR.md` and `wsgi.py`. The local `app.py` remains available for Windows development. The WSGI deployment uses `deploy_app.py` and Flask. The archive intentionally excludes `data/`; transfer the private `data` directory directly into your private hosting account if preserving existing admin credentials and requests.
+
+
+## النشر على Render مع Neon
+للنشر باستخدام PostgreSQL، راجع `DEPLOY_GUIDE_AR.md`. عند ضبط `DATABASE_URL` في بيئة الاستضافة يستخدم التطبيق Neon تلقائيًا، وعند عدم ضبطه يستمر التشغيل المحلي باستخدام SQLite. لا تضع رابط قاعدة البيانات أو كلمة المرور في ملفات المشروع أو GitHub.

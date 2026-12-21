@@ -24,7 +24,79 @@ app.config["MAX_CONTENT_LENGTH"] = 20000
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "1").lower() not in ("0", "false", "no")
 SESSION_TTL = 8 * 60 * 60
 
+
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+
+class HybridRow(tuple):
+    """A row that supports both row[0] and row['column'] access."""
+    def __new__(cls, columns, values):
+        obj = super().__new__(cls, values)
+        obj._columns = tuple(columns)
+        obj._mapping = dict(zip(columns, values))
+        return obj
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            return self._mapping[key]
+        return super().__getitem__(key)
+
+    def keys(self):
+        return self._columns
+
+def postgres_row_factory(cursor):
+    columns = [column.name for column in cursor.description]
+    return lambda values: HybridRow(columns, values)
+
+class PostgresConnection:
+    def __init__(self, raw):
+        self.raw = raw
+
+    @staticmethod
+    def _sql(query):
+        # The app's parameterized SQL uses SQLite-style '?' placeholders only.
+        return query.replace("?", "%s")
+
+    def execute(self, query, params=()):
+        query = query.replace("BEGIN IMMEDIATE", "BEGIN")
+        return self.raw.execute(self._sql(query), params)
+
+    def executescript(self, script):
+        for statement in script.split(";"):
+            statement = statement.strip()
+            if statement:
+                self.execute(statement)
+
+    def commit(self):
+        self.raw.commit()
+
+    def rollback(self):
+        self.raw.rollback()
+
+    def __enter__(self):
+        self.raw.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return self.raw.__exit__(exc_type, exc_value, traceback)
+
 def connect():
+    if DATABASE_URL:
+        try:
+            import psycopg
+            from psycopg.rows import tuple_row
+        except ImportError as exc:
+            raise RuntimeError(
+                "DATABASE_URL is set but psycopg is not installed. "
+                "Install requirements.txt before starting the app."
+            ) from exc
+        raw = psycopg.connect(
+            DATABASE_URL,
+            row_factory=postgres_row_factory,
+            connect_timeout=10,
+            application_name="digital-studio"
+        )
+        return PostgresConnection(raw)
+
     c = sqlite3.connect(DB, timeout=20)
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA foreign_keys=ON")
@@ -32,36 +104,75 @@ def connect():
     return c
 
 def init_db():
-    with connect() as c:
-        c.executescript("""
+    if DATABASE_URL:
+        schema = """
         CREATE TABLE IF NOT EXISTS admins(
-          id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL,
+          id BIGSERIAL PRIMARY KEY, username TEXT UNIQUE NOT NULL,
           password_hash TEXT NOT NULL, salt TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'owner',
-          created_at INTEGER NOT NULL);
+          created_at BIGINT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS requests(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT UNIQUE NOT NULL,
+          id BIGSERIAL PRIMARY KEY, ref TEXT UNIQUE NOT NULL,
           name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL,
           business TEXT NOT NULL, site_type TEXT NOT NULL, package TEXT NOT NULL DEFAULT '',
           budget TEXT NOT NULL DEFAULT '', deadline TEXT NOT NULL DEFAULT '',
           details TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new',
-          created_at INTEGER NOT NULL);
+          created_at BIGINT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS messages(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL,
-          message TEXT NOT NULL, created_at INTEGER NOT NULL);
+          id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL,
+          message TEXT NOT NULL, created_at BIGINT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS audit(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER,
-          action TEXT NOT NULL, item TEXT NOT NULL, created_at INTEGER NOT NULL,
-          FOREIGN KEY(admin_id) REFERENCES admins(id));
+          id BIGSERIAL PRIMARY KEY, admin_id BIGINT,
+          action TEXT NOT NULL, item TEXT NOT NULL, created_at BIGINT NOT NULL,
+          FOREIGN KEY(admin_id) REFERENCES admins(id)
+        );
         CREATE TABLE IF NOT EXISTS admin_sessions(
-          token_hash TEXT PRIMARY KEY, admin_id INTEGER NOT NULL,
-          expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL,
-          FOREIGN KEY(admin_id) REFERENCES admins(id) ON DELETE CASCADE);
+          token_hash TEXT PRIMARY KEY, admin_id BIGINT NOT NULL,
+          expires_at BIGINT NOT NULL, created_at BIGINT NOT NULL,
+          FOREIGN KEY(admin_id) REFERENCES admins(id) ON DELETE CASCADE
+        );
         CREATE TABLE IF NOT EXISTS security_events(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, event_key TEXT NOT NULL,
-          window_start INTEGER NOT NULL, hits INTEGER NOT NULL,
-          UNIQUE(event_key, window_start));
-        """)
-        c.commit()
+          id BIGSERIAL PRIMARY KEY, event_key TEXT NOT NULL,
+          window_start BIGINT NOT NULL, hits INTEGER NOT NULL,
+          UNIQUE(event_key, window_start)
+        );
+        """
+        with connect() as c:
+            c.executescript(schema)
+            c.commit()
+    else:
+        with connect() as c:
+            c.executescript("""
+            CREATE TABLE IF NOT EXISTS admins(
+              id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL,
+              password_hash TEXT NOT NULL, salt TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'owner',
+              created_at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS requests(
+              id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT UNIQUE NOT NULL,
+              name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL,
+              business TEXT NOT NULL, site_type TEXT NOT NULL, package TEXT NOT NULL DEFAULT '',
+              budget TEXT NOT NULL DEFAULT '', deadline TEXT NOT NULL DEFAULT '',
+              details TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new',
+              created_at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS messages(
+              id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL,
+              message TEXT NOT NULL, created_at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS audit(
+              id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER,
+              action TEXT NOT NULL, item TEXT NOT NULL, created_at INTEGER NOT NULL,
+              FOREIGN KEY(admin_id) REFERENCES admins(id));
+            CREATE TABLE IF NOT EXISTS admin_sessions(
+              token_hash TEXT PRIMARY KEY, admin_id INTEGER NOT NULL,
+              expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL,
+              FOREIGN KEY(admin_id) REFERENCES admins(id) ON DELETE CASCADE);
+            CREATE TABLE IF NOT EXISTS security_events(
+              id INTEGER PRIMARY KEY AUTOINCREMENT, event_key TEXT NOT NULL,
+              window_start INTEGER NOT NULL, hits INTEGER NOT NULL,
+              UNIQUE(event_key, window_start));
+            """)
+            c.commit()
 
 def pw_hash(password, salt=None):
     salt = salt or secrets.token_bytes(16)
@@ -243,7 +354,9 @@ def setup_admin():
             c.execute("INSERT INTO admins(username,password_hash,salt,role,created_at) VALUES(?,?,?,?,?)",
                       (username,ph,salt,"owner",now))
             c.commit()
-    except sqlite3.IntegrityError:
+    except Exception as exc:
+        if not (isinstance(exc, sqlite3.IntegrityError) or exc.__class__.__name__ == "UniqueViolation"):
+            raise
         return json_error("تعذر إنشاء الحساب. جرّب اسم مستخدم آخر.",400)
     return jsonify({"ok":True,"message":"تم إنشاء حساب الإدارة. سجّل الدخول."}),201
 
