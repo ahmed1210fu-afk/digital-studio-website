@@ -1,52 +1,39 @@
-# DIGITAL STUDIO — Starter Build
+# DIGITAL STUDIO — Cinematic Technology / Supabase
 
-## Requirements
-- Python 3.10+
-- No third-party Python packages required.
+مشروع واجهة عربية/إنجليزية بأسلوب سينمائي تقني، مع تطبيق عميل ولوحة إدارة ومختبر أدوات. البنية المستهدفة: Supabase Auth + PostgreSQL + RLS + Storage + Realtime عبر publication عند توفره. لا يعتمد التشغيل الجديد على Flask أو SQLite أو Neon.
 
-## Run on Windows
-1. Install Python 3.10 or newer.
-2. Double-click `run_windows.bat`.
-3. Open `http://127.0.0.1:8000`.
-4. Open `http://127.0.0.1:8000/admin.html` to create the first admin account.
+## تشغيل الواجهة محليًا
+1. ثبّت Python 3.
+2. شغّل `run_windows.bat` أو نفّذ: `python -m http.server 8000 --directory public`.
+3. افتح `http://127.0.0.1:8000`.
+4. الواجهة العامة والأدوات التعليمية تعمل دون إعداد Supabase؛ الوظائف المتصلة تحتاج إعداد المشروع أولًا.
 
-## Run manually
-```bash
-python app.py
-```
+## الملفات
+- `public/`: الموقع العام، المصادقة، مساحة العميل، لوحة الإدارة، الأدوات والأكاديمية.
+- `public/config.js`: رابط مشروع Supabase وanon/publishable key فقط.
+- `supabase/schema.sql`: الجداول والفهارس والمحفزات وسياسات RLS وStorage.
+- `SUPABASE_SETUP_AR.md`: خطوات الربط والنشر والتحقق.
 
-## Included
-- Responsive Arabic-first landing page with an English language toggle.
-- Services, process, clearly-labelled concept portfolio, package inquiry cards.
-- Project request form connected to SQLite.
-- Contact message endpoint.
-- Initial administrator setup, password hashing, signed HttpOnly session cookie.
-- Admin dashboard with project-request list, status updates, contact-message inbox, and summary counters.
-- SQLite database created automatically in `data/company.db`.
+## الوحدات الموجودة في الحزمة
+- الموقع العام، الخدمات، الباقات، معرض نماذج معلن أنها تجريبية، FAQ، التقييمات المنشورة، ومقالات المدونة.
+- البريد/كلمة المرور، التسجيل، استعادة كلمة المرور، Google OAuth (بعد تهيئة المزود)، Magic Link (بعد تهيئة البريد).
+- طلبات العملاء، المشاريع، المهام للقراءة، الرسائل المرتبطة بالطلبات، الإشعارات، رفع ملفات المشاريع الخاصة.
+- لوحة الإدارة: الطلبات وتحديث حالاتها، تحويل الطلب إلى مشروع، إدارة المهام والتقدم، الخدمات والباقات، صندوق الرسائل، FAQ، معرض الأعمال، المقالات، اعتماد التقييمات، المستخدمون، وسجل العمليات.
+- أدوات محلية إرشادية والأكاديمية.
 
-## Important status
-This is a first runnable foundation, not a finished production platform. Projects, tasks, customer CRM, editable CMS, role management, file uploads, email delivery, advanced audit views, full bilingual content management and production deployment are not implemented yet. The admin dashboard currently manages incoming requests and views contact messages; it is not yet a complete CRM.
+## حدود يجب معرفتها
+- لا توجد بيانات Supabase أو مفاتيح أو حساب إدارة مضمنة. يجب إنشاء مشروعك وربطه بنفسك.
+- لا يمكن اختبار OAuth أو SMTP أو RLS أو Storage على مشروع حي قبل الربط.
+- Google يحتاج إعداد OAuth لدى Google وSupabase. الهاتف/SMS والدفع والبريد الآلي والذكاء الاصطناعي الخارجي تحتاج مزودًا وإعدادًا منفصلًا.
+- أدوات SEO وحاسبة الأسعار ومقترحات النطاقات إرشادية محلية وليست تدقيقًا خارجيًا أو أسعارًا معتمدة أو تحققًا من توافر النطاق.
+- النسخ الاحتياطي الآلي والمحادثات الحية الفورية وإدارة CMS التفصيلية والتقارير المالية ليست جاهزة للإنتاج في هذه الحزمة.
+- لا تضع `service_role` أو أي secret key في ملفات المتصفح أو GitHub.
 
-Before public launch:
-- Deploy behind HTTPS and a production-grade reverse proxy.
-- Set secure cookie flags for HTTPS and configure trusted origins / CSRF protections for every state-changing endpoint.
-- Add robust persistent rate limiting, account lockout, session revocation and security headers (including a tested CSP).
-- Add admin user management and server-enforced granular role permissions.
-- Review privacy/terms and retention requirements.
-- Add backups and test restore procedures.
-- Run dependency, code, penetration and accessibility reviews.
-- Configure real company name, logo, contact details, package prices and domain.
-
-The development server binds to 127.0.0.1 by default and is not intended to be exposed directly to the public internet.
+## الأمان
+قاعدة البيانات تستخدم RLS. اختبر بحساب عميلين منفصلين وحساب إدارة، وتحقق من أن كل عميل لا يرى إلا طلباته ومشاريعه ورسائله وملفاته. لا تمنح دور الإدارة إلا يدويًا من SQL Editor لحساب موثوق.
 
 
-## Updating an existing local installation
-The `data/` folder is intentionally not included in this source archive because it contains private local data. When updating an existing installation, keep the existing `data/` folder (especially `company.db` and `.secret`) and replace only the application files. Back up the entire project folder before updating. If installing into a new folder, copy the old `data/` folder into it before the first run.
+## الإصدار v8 — تشغيل المشاريع والتسليمات
+أضيفت في لوحة الإدارة إمكانيات تعديل حالة المشروع ونسبة الإنجاز وتاريخ التسليم المتوقع من صف المشروع نفسه، مع سجل تدقيق للتحديث. كما أضيف نموذج رفع ملف إلى مشروع محدد؛ يحفظ الملف في bucket الخاص `project-files` ويضيف بياناته إلى `project_files` ليظهر في مساحة العميل. حد الرفع في الواجهة 15 MB.
 
-
-## Public deployment
-See `DEPLOY_GUIDE_AR.md` and `wsgi.py`. The local `app.py` remains available for Windows development. The WSGI deployment uses `deploy_app.py` and Flask. The archive intentionally excludes `data/`; transfer the private `data` directory directly into your private hosting account if preserving existing admin credentials and requests.
-
-
-## النشر على Render مع Neon
-للنشر باستخدام PostgreSQL، راجع `DEPLOY_GUIDE_AR.md`. عند ضبط `DATABASE_URL` في بيئة الاستضافة يستخدم التطبيق Neon تلقائيًا، وعند عدم ضبطه يستمر التشغيل المحلي باستخدام SQLite. لا تضع رابط قاعدة البيانات أو كلمة المرور في ملفات المشروع أو GitHub.
+**مهم:** هذه الوظائف تعتمد على إعداد Supabase الموجود في `public/config.js` وتشغيل مخطط SQL وسياسات Storage من `supabase/schema.sql`. لم يتم اختبارها على مشروع Supabase حي في بيئة البناء، لذلك لا تعتبر الوظائف متصلة أو معتمدة إنتاجيًا قبل اختبارها على مشروعك.
