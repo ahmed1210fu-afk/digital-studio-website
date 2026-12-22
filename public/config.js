@@ -1,5 +1,4 @@
-// ضع بيانات مشروع Supabase العامة هنا بعد إنشاء المشروع. لا تضع service_role key في المتصفح.
 window.DS_CONFIG = {
-  SUPABASE_URL: "https://YOUR_PROJECT.supabase.co",
-  SUPABASE_ANON_KEY: "YOUR_SUPABASE_ANON_KEY"
+  SUPABASE_URL: "https://assvfrbarttdbwllpxem.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_o8V5Qyt33fiPDF-BiP19yw_GQFvHI1n"
 };
